@@ -1,6 +1,6 @@
 {
   "name": "wolfi",
-  "engineVersion": "v0.21.10",
+  "engineVersion": "v0.21.11",
   "sdk": {
     "source": "python"
   },
@@ -22,8 +22,8 @@
     },
     {
       "name": "grype",
-      "source": "github.com/opopops/daggerverse/grype@grype/v1.9.11",
-      "pin": "d07e0252feb5ac99985b630d8501ecf3d9f7c082"
+      "source": "github.com/opopops/daggerverse/grype@grype/v1.10.0",
+      "pin": "de233917b57b213dc1f18c2e98e9a0db6475470a"
     }
   ],
   "source": "dagger",
