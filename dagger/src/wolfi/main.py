@@ -1,11 +1,24 @@
 import random
-from typing import Annotated, Self
 from datetime import datetime
+from typing import Annotated, Self
 
 import dagger
 from dagger import DefaultPath, Doc, Name, dag, function, object_type
 
 UUID: str = random.randrange(10**8)
+
+
+async def _serve_clients() -> None:
+    """Load client modules before using Apko, Cosign, Crane, or Grype IDs.
+
+    Generated clients serve their module on first constructor use. Reloading a
+    stored client object by ID skips that path, so each function call loads the
+    clients before reading Wolfi state.
+    """
+    await dag.apko().id()
+    await dag.cosign().id()
+    await dag.crane().id()
+    await dag.grype().id()
 
 
 @object_type
@@ -100,38 +113,44 @@ class Wolfi:
         return self.sbom_.file("sbom-index.spdx.json")
 
     @function
-    def apko(self) -> dagger.Container:
+    async def apko(self) -> dagger.Container:
         """Return the apko container"""
+        await _serve_clients()
         return self.apko_.container()
 
     @function
-    def cosign(self) -> dagger.Container:
+    async def cosign(self) -> dagger.Container:
         """Return the cosign container"""
+        await _serve_clients()
         return self.cosign_.container()
 
     @function
-    def crane(self) -> dagger.Container:
+    async def crane(self) -> dagger.Container:
         """Return the crane container"""
+        await _serve_clients()
         return self.crane_.container()
 
     @function
-    def grype(self) -> dagger.Container:
+    async def grype(self) -> dagger.Container:
         """Return the grype container"""
+        await _serve_clients()
         return self.grype_.container()
 
     @function
     async def config(self, config: dagger.File) -> dagger.File:
         """Return the Apko config derived from loading a YAML file"""
+        await _serve_clients()
         return self.apko_.config(config=config).file()
 
     @function
-    def with_registry_auth(
+    async def with_registry_auth(
         self,
         username: Annotated[str, Doc("Registry username")],
         secret: Annotated[dagger.Secret, Doc("Registry password")],
         address: Annotated[str, Doc("Registry host")] = "ghcr.io",
     ) -> Self:
         """Authenticate with registry"""
+        await _serve_clients()
         self.container_ = self.container_.with_registry_auth(
             address=address, username=username, secret=secret
         )
@@ -145,7 +164,7 @@ class Wolfi:
         return self
 
     @function
-    def with_env_variable(
+    async def with_env_variable(
         self,
         name: Annotated[str, Doc("Name of the environment variable")],
         value: Annotated[str, Doc("Value of the environment variable")],
@@ -157,6 +176,7 @@ class Wolfi:
         ] = False,
     ) -> Self:
         """Set a new environment variable"""
+        await _serve_clients()
         self.apko_ = self.apko_.with_env_variable(name=name, value=value, expand=expand)
         self.cosign_ = self.cosign_.with_env_variable(
             name=name, value=value, expand=expand
@@ -164,18 +184,19 @@ class Wolfi:
         return self
 
     @function
-    def with_secret_variable(
+    async def with_secret_variable(
         self,
         name: Annotated[str, Doc("Name of the secret variable")],
         secret: Annotated[dagger.Secret, Doc("Identifier of the secret value")],
     ) -> Self:
         """Set a new environment variable, using a secret value"""
+        await _serve_clients()
         self.apko_ = self.apko_.with_secret_variable(name=name, secret=secret)
         self.cosign_ = self.cosign_.with_secret_variable(name=name, secret=secret)
         return self
 
     @function
-    def with_docker_socket(
+    async def with_docker_socket(
         self,
         source: Annotated[
             dagger.Socket,
@@ -185,11 +206,12 @@ class Wolfi:
         ],
     ) -> Self:
         """Mounts a Docker Unix socket"""
+        await _serve_clients()
         self.apko_ = self.apko_.with_docker_socket(source=source)
         return self
 
     @function
-    def with_cosign_private_key(
+    async def with_cosign_private_key(
         self,
         key: Annotated[
             dagger.Secret | None, Doc("Private key to use for image signing")
@@ -199,6 +221,7 @@ class Wolfi:
         ] = None,
     ) -> Self:
         """Set the private key to use for image signing with Cosign"""
+        await _serve_clients()
         self.cosign_ = self.cosign_.with_private_key(
             key=key,
             password=password,
@@ -206,7 +229,7 @@ class Wolfi:
         return self
 
     @function
-    def with_cosign_oidc(
+    async def with_cosign_oidc(
         self,
         provider: Annotated[
             str | None, Doc("Specify the provider to get the OIDC token from")
@@ -216,6 +239,7 @@ class Wolfi:
         ] = "",
     ) -> Self:
         """Set the OIDC parameters to use for image signing with Cosign"""
+        await _serve_clients()
         self.cosign_ = self.cosign_.with_oidc(
             provider=provider,
             issuer=issuer,
@@ -223,11 +247,12 @@ class Wolfi:
         return self
 
     @function
-    def with_cosign_annotations(
+    async def with_cosign_annotations(
         self,
         annotations: Annotated[list[str], Doc("Extra key=value pairs to sign")],
     ) -> Self:
         """Set the OIDC parameters to use for image signing with Cosign"""
+        await _serve_clients()
         self.cosign_ = self.cosign_.with_annotations(annotations)
         return self
 
@@ -254,6 +279,7 @@ class Wolfi:
         ] = False,
     ) -> str:
         """Publish an image from a YAML config file"""
+        await _serve_clients()
         # Retrieve the full configuration
         if platforms is None:
             platforms = [await dag.default_platform()]
@@ -280,7 +306,7 @@ class Wolfi:
 
         # Authenticates to the registry when running in GitHub Actions
         if self.github_actor and self.github_token:
-            self.with_registry_auth(
+            await self.with_registry_auth(
                 username=self.github_actor,
                 secret=self.github_token,
             )
@@ -366,13 +392,14 @@ class Wolfi:
         variant: Annotated[str | None, Doc("Image variant")] = "prod",
     ) -> dagger.Container:
         """Return the image container built from a YAML config file"""
+        await _serve_clients()
         build: dagger.Directory = await self.build(image=image, variant=variant)
         return (
             dag.container().import_(build.file("image.tar")).with_workdir(f"/{image}")
         )
 
     @function
-    def scan_image(
+    async def scan_image(
         self,
         address: Annotated[str, Doc("Address of the image to scan")],
         fail_on: Annotated[
@@ -384,6 +411,7 @@ class Wolfi:
         format_: Annotated[str, Doc("Output format"), Name("format")] = "table",
     ) -> dagger.File:
         """Scan an image for vulnerabilities"""
+        await _serve_clients()
         return self.grype_.scan_image(
             source=address, severity=fail_on, output_format=format_
         )
@@ -402,6 +430,7 @@ class Wolfi:
         format_: Annotated[str, Doc("Output format"), Name("format")] = "table",
     ) -> dagger.File:
         """Scan an image built from a YAML config file for vulnerabilities"""
+        await _serve_clients()
         build: dagger.Directory = await self.build(image=image, variant=variant)
         return self.grype_.scan_file(
             build.file("image.tar"),
@@ -417,6 +446,7 @@ class Wolfi:
         variant: Annotated[str | None, Doc("Image variant")] = "prod",
     ) -> dagger.File:
         """Return the SBOM for the sepecified image config file"""
+        await _serve_clients()
         await self.build(image=image, variant=variant)
         return self._sbom(await dag.default_platform())
 
@@ -430,6 +460,7 @@ class Wolfi:
         ] = None,
     ) -> dagger.Directory:
         """Build an image from a YAML config file and returns it as a directory"""
+        await _serve_clients()
         config: dagger.File = self.apko_.source().file(f"images/{image}/{variant}.yaml")
         build: dagger.ApkoBuild = self.apko_.build(
             config=config,

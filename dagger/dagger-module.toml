@@ -1,0 +1,6 @@
+name = "wolfi"
+engineVersion = "v1.0.0"
+disableDefaultFunctionCaching = true
+
+[runtime]
+source = "dagger.io/sdk/python/runtime@v1"

@@ -5,6 +5,11 @@ requires-python = ">=3.12"
 dependencies = [
     "dagger-io",
     "pyyaml>=6.0.2",
+    "dagger-clients-core",
+    "dagger-clients-apko",
+    "dagger-clients-cosign",
+    "dagger-clients-crane",
+    "dagger-clients-grype",
 ]
 
 [build-system]
@@ -12,4 +17,16 @@ requires = ["hatchling==1.25.0"]
 build-backend = "hatchling.build"
 
 [tool.uv.sources]
-dagger-io = { path = "sdk", editable = true }
+dagger-clients-apko = { workspace = true }
+dagger-clients-cosign = { workspace = true }
+dagger-clients-crane = { workspace = true }
+dagger-clients-grype = { workspace = true }
+dagger-io = { workspace = true }
+dagger-clients-core = { workspace = true }
+
+[tool.uv.workspace]
+members = ["clients/apko", "clients/cosign", "clients/crane", "clients/grype", "sdk", "clients/core"]
+
+[tool.dagger]
+global-client = true
+

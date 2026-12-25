@@ -1,0 +1,13 @@
+[modules.wolfi]
+source = "dagger"
+main = true
+
+[modules.dagger-python-sdk]
+source = "github.com/dagger/python-sdk"
+
+[sdks.python]
+module = "dagger-python-sdk"
+
+[sdks.python.scopes.dagger]
+clients = ["github.com/opopops/daggerverse/apko@apko/v1.21.0", "github.com/opopops/daggerverse/cosign@cosign/v1.11.0", "github.com/opopops/daggerverse/crane@crane/v1.8.0", "github.com/opopops/daggerverse/grype@grype/v1.11.0"]
+is-module = true
